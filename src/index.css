@@ -1,0 +1,64 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  overflow: hidden;
+  background: #050a14;
+}
+
+#root {
+  width: 100vw;
+  height: 100vh;
+}
+
+.glass {
+  background: rgba(10, 22, 40, 0.7);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(77, 208, 225, 0.2);
+}
+
+.glass-light {
+  background: rgba(26, 45, 74, 0.6);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(77, 208, 225, 0.15);
+}
+
+.planet-card {
+  transition: all 0.3s ease;
+}
+
+.planet-card:hover {
+  background: rgba(77, 208, 225, 0.15);
+  border-color: rgba(77, 208, 225, 0.4);
+}
+
+.slider-thumb::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #4dd0e1;
+  cursor: pointer;
+  box-shadow: 0 0 10px rgba(77, 208, 225, 0.5);
+}
+
+.slider-thumb::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #4dd0e1;
+  cursor: pointer;
+  border: none;
+  box-shadow: 0 0 10px rgba(77, 208, 225, 0.5);
+}
