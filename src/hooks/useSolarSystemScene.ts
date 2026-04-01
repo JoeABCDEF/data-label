@@ -17,72 +17,72 @@ interface UseSolarSystemSceneReturn {
 
 export const useSolarSystemScene = (): UseSolarSystemSceneReturn => {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const sceneRef = useRef<THREE.Scene | null>(null);
-  const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
-  const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
-  const controlsRef = useRef<OrbitControls | null>(null);
-  const planetMeshesRef = useRef<Map<string, THREE.Mesh>>(new Map());
-  const planetGroupsRef = useRef<Map<string, THREE.Group>>(new Map());
-  const orbitLinesRef = useRef<Map<string, THREE.Line>>(new Map());
+  const [scene, setScene] = useState<THREE.Scene | null>(null);
+  const [camera, setCamera] = useState<THREE.PerspectiveCamera | null>(null);
+  const [renderer, setRenderer] = useState<THREE.WebGLRenderer | null>(null);
+  const [controls, setControls] = useState<OrbitControls | null>(null);
+  const [planetMeshes] = useState<Map<string, THREE.Mesh>>(() => new Map());
+  const [planetGroups] = useState<Map<string, THREE.Group>>(() => new Map());
+  const [orbitLines] = useState<Map<string, THREE.Line>>(() => new Map());
 
   useEffect(() => {
     if (!containerRef.current) return;
 
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x050a14);
-    sceneRef.current = scene;
+    const newScene = new THREE.Scene();
+    newScene.background = new THREE.Color(0x050a14);
+    setScene(newScene);
 
-    const camera = new THREE.PerspectiveCamera(
+    const newCamera = new THREE.PerspectiveCamera(
       60,
       window.innerWidth / window.innerHeight,
       0.1,
       2000
     );
-    camera.position.set(0, 80, 120);
-    cameraRef.current = camera;
+    newCamera.position.set(0, 80, 120);
+    setCamera(newCamera);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    containerRef.current.appendChild(renderer.domElement);
-    rendererRef.current = renderer;
+    const newRenderer = new THREE.WebGLRenderer({ antialias: true });
+    newRenderer.setSize(window.innerWidth, window.innerHeight);
+    newRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    containerRef.current.appendChild(newRenderer.domElement);
+    setRenderer(newRenderer);
 
-    const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.05;
-    controls.minDistance = 10;
-    controls.maxDistance = 500;
-    controlsRef.current = controls;
+    const newControls = new OrbitControls(newCamera, newRenderer.domElement);
+    newControls.enableDamping = true;
+    newControls.dampingFactor = 0.05;
+    newControls.minDistance = 10;
+    newControls.maxDistance = 500;
+    setControls(newControls);
 
     const ambientLight = new THREE.AmbientLight(0x333344, 0.5);
-    scene.add(ambientLight);
+    newScene.add(ambientLight);
 
     const sunLight = new THREE.PointLight(0xffdd44, 2, 500);
     sunLight.position.set(0, 0, 0);
-    scene.add(sunLight);
+    newScene.add(sunLight);
 
-    createStarfield(scene);
+    createStarfield(newScene);
 
     PLANETS.forEach((planet) => {
       if (planet.id === 'sun') {
-        createSun(scene, planet);
+        createSun(newScene, planet, planetMeshes);
       } else {
-        createPlanet(scene, planet);
+        createPlanet(newScene, planet, planetMeshes, planetGroups);
       }
     });
 
     const handleResize = () => {
-      if (!cameraRef.current || !rendererRef.current) return;
-      cameraRef.current.aspect = window.innerWidth / window.innerHeight;
-      cameraRef.current.updateProjectionMatrix();
-      rendererRef.current.setSize(window.innerWidth, window.innerHeight);
+      if (!newCamera || !newRenderer) return;
+      newCamera.aspect = window.innerWidth / window.innerHeight;
+      newCamera.updateProjectionMatrix();
+      newRenderer.setSize(window.innerWidth, window.innerHeight);
     };
     window.addEventListener('resize', handleResize);
 
     return () => {
       window.removeEventListener('resize', handleResize);
-      renderer.dispose();
-      containerRef.current?.removeChild(renderer.domElement);
+      newRenderer.dispose();
+      containerRef.current?.removeChild(newRenderer.domElement);
     };
   }, []);
 
@@ -107,7 +107,11 @@ export const useSolarSystemScene = (): UseSolarSystemSceneReturn => {
     scene.add(starField);
   };
 
-  const createSun = (scene: THREE.Scene, planet: PlanetData) => {
+  const createSun = (
+    scene: THREE.Scene,
+    planet: PlanetData,
+    planetMeshes: Map<string, THREE.Mesh>
+  ) => {
     const geometry = new THREE.SphereGeometry(planet.radiusRelative, 64, 64);
     
     const sunMaterial = new THREE.MeshBasicMaterial({
@@ -115,7 +119,7 @@ export const useSolarSystemScene = (): UseSolarSystemSceneReturn => {
     });
     const sunMesh = new THREE.Mesh(geometry, sunMaterial);
     scene.add(sunMesh);
-    planetMeshesRef.current.set(planet.id, sunMesh);
+    planetMeshes.set(planet.id, sunMesh);
 
     const glowGeometry = new THREE.SphereGeometry(planet.radiusRelative * 1.2, 32, 32);
     const glowMaterial = new THREE.MeshBasicMaterial({
@@ -128,10 +132,15 @@ export const useSolarSystemScene = (): UseSolarSystemSceneReturn => {
     scene.add(glowMesh);
   };
 
-  const createPlanet = (scene: THREE.Scene, planet: PlanetData) => {
+  const createPlanet = (
+    scene: THREE.Scene,
+    planet: PlanetData,
+    planetMeshes: Map<string, THREE.Mesh>,
+    planetGroups: Map<string, THREE.Group>
+  ) => {
     const orbitGroup = new THREE.Group();
     scene.add(orbitGroup);
-    planetGroupsRef.current.set(planet.id, orbitGroup);
+    planetGroups.set(planet.id, orbitGroup);
 
     const orbitGeometry = new THREE.RingGeometry(
       planet.distanceRelative - 0.1,
@@ -156,7 +165,7 @@ export const useSolarSystemScene = (): UseSolarSystemSceneReturn => {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.position.x = planet.distanceRelative;
     orbitGroup.add(mesh);
-    planetMeshesRef.current.set(planet.id, mesh);
+    planetMeshes.set(planet.id, mesh);
 
     if (planet.id === 'saturn') {
       createSaturnRings(mesh, planet);
@@ -182,12 +191,12 @@ export const useSolarSystemScene = (): UseSolarSystemSceneReturn => {
 
   return {
     containerRef,
-    scene: sceneRef.current,
-    camera: cameraRef.current,
-    renderer: rendererRef.current,
-    controls: controlsRef.current,
-    planetMeshes: planetMeshesRef.current,
-    planetGroups: planetGroupsRef.current,
-    orbitLines: orbitLinesRef.current,
+    scene,
+    camera,
+    renderer,
+    controls,
+    planetMeshes,
+    planetGroups,
+    orbitLines,
   };
 };
