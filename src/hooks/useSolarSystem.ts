@@ -131,11 +131,12 @@ export function useSolarSystem(options: UseSolarSystemOptions) {
     const sunGlow = new THREE.Mesh(glowGeometry, glowMaterial)
     scene.add(sunGlow)
 
-    const pointLight = new THREE.PointLight(0xffffff, 2, 1000)
+    const pointLight = new THREE.PointLight(0xfff8e8, 60, 1000)
     pointLight.position.set(0, 0, 0)
+    pointLight.decay = 1
     scene.add(pointLight)
 
-    const ambientLight = new THREE.AmbientLight(0x404050, 0.5)
+    const ambientLight = new THREE.AmbientLight(0x505060, 1.2)
     scene.add(ambientLight)
 
     sunRef.current = sun
@@ -200,7 +201,8 @@ export function useSolarSystem(options: UseSolarSystemOptions) {
     
     const material = new THREE.MeshPhongMaterial({
       map: texture,
-      shininess: 10
+      shininess: 5,
+      emissive: new THREE.Color(planetData.color).multiplyScalar(0.15)
     })
 
     const planet = new THREE.Mesh(geometry, material)
@@ -217,11 +219,11 @@ export function useSolarSystem(options: UseSolarSystemOptions) {
         planetData.radiusScale * 2.2,
         64
       )
-      const ringMaterial = new THREE.MeshBasicMaterial({
+      const ringMaterial = new THREE.MeshPhongMaterial({
         color: 0xd4b87a,
         side: THREE.DoubleSide,
         transparent: true,
-        opacity: 0.7
+        opacity: 0.8
       })
       const ring = new THREE.Mesh(ringGeometry, ringMaterial)
       ring.rotation.x = Math.PI / 2.5
