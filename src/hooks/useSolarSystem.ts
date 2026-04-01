@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { PLANETS, SUN_DATA, type PlanetData } from '../constants/planets'
 
 interface UseSolarSystemOptions {
-  canvasRef: React.RefObject<HTMLCanvasElement>
+  canvasRef: React.RefObject<HTMLCanvasElement | null>
   onPlanetHover: (planet: PlanetData | null, position: { x: number; y: number }) => void
   onPlanetClick: (planet: PlanetData) => void
   speedMultiplier: number
@@ -131,11 +131,12 @@ export function useSolarSystem(options: UseSolarSystemOptions) {
     const sunGlow = new THREE.Mesh(glowGeometry, glowMaterial)
     scene.add(sunGlow)
 
-    const pointLight = new THREE.PointLight(0xffffff, 2, 1000)
+    const pointLight = new THREE.PointLight(0xffffff, 15, 0)
     pointLight.position.set(0, 0, 0)
+    pointLight.decay = 0.5
     scene.add(pointLight)
 
-    const ambientLight = new THREE.AmbientLight(0x404050, 0.5)
+    const ambientLight = new THREE.AmbientLight(0x333344, 0.3)
     scene.add(ambientLight)
 
     sunRef.current = sun
@@ -200,7 +201,10 @@ export function useSolarSystem(options: UseSolarSystemOptions) {
     
     const material = new THREE.MeshPhongMaterial({
       map: texture,
-      shininess: 10
+      shininess: 5,
+      specular: 0x111111,
+      emissive: 0x000000,
+      emissiveIntensity: 0
     })
 
     const planet = new THREE.Mesh(geometry, material)

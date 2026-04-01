@@ -1,6 +1,6 @@
 import { useRef, useState, useCallback } from 'react'
 import { useSolarSystem } from './hooks/useSolarSystem'
-import { PLANETS, SUN_DATA, type PlanetData } from './constants/planets'
+import { PLANETS, type PlanetData } from './constants/planets'
 
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
