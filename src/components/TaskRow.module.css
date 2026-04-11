@@ -1,0 +1,130 @@
+.row {
+  display: flex;
+  height: 48px;
+  align-items: center;
+  border-bottom: 1px solid #f0f0f0;
+  position: relative;
+  cursor: grab;
+}
+
+.row:hover {
+  background: #f8f9fb;
+}
+
+.rowDragging {
+  opacity: 0.5;
+  z-index: 5;
+}
+
+.taskListCell {
+  width: 220px;
+  min-width: 220px;
+  max-width: 220px;
+  padding: 0 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  border-right: 1px solid #e0e0e0;
+  background: #fff;
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  cursor: grab;
+  user-select: none;
+}
+
+.taskName {
+  font-size: 13px;
+  font-weight: 500;
+  color: #333;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.taskAssignee {
+  font-size: 11px;
+  color: #999;
+  margin-top: 2px;
+}
+
+.timelineCell {
+  position: relative;
+  height: 48px;
+  flex: 1;
+}
+
+.bar {
+  position: absolute;
+  top: 10px;
+  height: 28px;
+  border-radius: 4px;
+  cursor: grab;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  z-index: 2;
+  left: var(--bar-left);
+  width: var(--bar-width);
+  background-color: var(--bar-bg);
+}
+
+.bar:hover {
+  filter: brightness(1.05);
+}
+
+.progressFill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  border-radius: 4px;
+  width: var(--progress-width);
+  background-color: var(--progress-bg);
+}
+
+.barLabel {
+  position: relative;
+  z-index: 1;
+  font-size: 11px;
+  font-weight: 500;
+  color: #fff;
+  padding: 0 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.resizeHandle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 8px;
+  height: 100%;
+  cursor: ew-resize;
+  z-index: 3;
+  border-radius: 0 4px 4px 0;
+}
+
+.resizeHandle:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.dropIndicator {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: #2196f3;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.dropIndicatorTop {
+  top: -1px;
+}
+
+.dropIndicatorBottom {
+  bottom: -1px;
+}
