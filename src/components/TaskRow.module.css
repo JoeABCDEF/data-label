@@ -1,0 +1,45 @@
+.row {
+  position: relative;
+  height: 48px;
+  border-bottom: 1px solid #f3f4f6;
+}
+
+.taskBar {
+  position: absolute;
+  top: 8px;
+  height: 32px;
+  border-radius: 4px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  user-select: none;
+}
+
+.progressBar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+}
+
+.taskName {
+  position: relative;
+  z-index: 1;
+  padding: 0 12px;
+  color: white;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  width: 100%;
+}
+
+.resizeHandle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 8px;
+  height: 100%;
+  cursor: ew-resize;
+}
