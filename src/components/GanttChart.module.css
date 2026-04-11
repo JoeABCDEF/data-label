@@ -1,0 +1,112 @@
+.ganttChart {
+  display: flex;
+  height: 100vh;
+  width: 100%;
+}
+
+.taskList {
+  width: 220px;
+  min-width: 220px;
+  border-right: 1px solid #e5e7eb;
+  display: flex;
+  flex-direction: column;
+  background-color: #fafafa;
+  flex-shrink: 0;
+}
+
+.taskListHeader {
+  padding: 12px 16px;
+  border-bottom: 1px solid #e5e7eb;
+  font-weight: 600;
+  font-size: 14px;
+  color: #374151;
+  background-color: #f3f4f6;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+}
+
+.taskListBody {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.taskListItem {
+  height: 48px;
+  padding: 0 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  border-bottom: 1px solid #f3f4f6;
+  cursor: grab;
+  box-sizing: border-box;
+  background-color: #ffffff;
+}
+
+.taskListItem:hover {
+  background-color: #f9fafb;
+}
+
+.taskListItem.dragging {
+  opacity: 0.5;
+  cursor: grabbing;
+}
+
+.taskName {
+  font-size: 13px;
+  font-weight: 500;
+  color: #111827;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.taskAssignee {
+  font-size: 11px;
+  color: #6b7280;
+  margin-top: 2px;
+}
+
+.dropIndicator {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background-color: #3b82f6;
+  z-index: 10;
+}
+
+.timeAxisContainer {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+}
+
+.timeAxisHeader {
+  border-bottom: 1px solid #e5e7eb;
+  background-color: #f9fafb;
+  flex-shrink: 0;
+  overflow-x: hidden;
+  overflow-y: visible;
+}
+
+.timeAxisBody {
+  flex: 1;
+  overflow-x: auto;
+  overflow-y: auto;
+  position: relative;
+}
+
+.todayLine {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background-color: #ef4444;
+  z-index: 5;
+  pointer-events: none;
+}
