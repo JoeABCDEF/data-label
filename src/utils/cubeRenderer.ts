@@ -1,272 +1,297 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { CubieColors, CubeState } from './cubeState';
+import { CubieColors, CubeState, getCubieIndicesForLayer } from './cubeState';
 
-const CUBIE_SIZE = 0.95;
-const ANIMATION_DURATION = 120;
-
-interface CUBIE_POSITION {
-  x: number;
-  y: number;
-  z: number;
+export interface ClickInfo {
+  axis: 'x' | 'y' | 'z';
+  layer: -1 | 0 | 1;
 }
 
-const CUBIE_POSITIONS: CUBIE_POSITION[] = [];
-for (let x = -1; x <= 1; x++) {
-  for (let y = -1; y <= 1; y++) {
-    for (let z = -1; z <= 1; z++) {
-      if (x === 0 && y === 0 && z === 0) continue;
-      CUBIE_POSITIONS.push({ x, y, z });
-    }
-  }
+interface CubieInfo {
+  mesh: THREE.Mesh;
+  originalPosition: THREE.Vector3;
 }
 
 export class CubeRenderer {
   private canvas: HTMLCanvasElement;
-  private scene!: THREE.Scene;
-  private camera!: THREE.PerspectiveCamera;
-  private renderer!: THREE.WebGLRenderer;
-  private controls!: OrbitControls;
-  private cubies: THREE.Mesh[] = [];
-  private raycaster!: THREE.Raycaster;
-  private mouse!: THREE.Vector2;
-  private isAnimating: boolean = false;
+  private scene: THREE.Scene | null = null;
+  private camera: THREE.PerspectiveCamera | null = null;
+  private renderer: THREE.WebGLRenderer | null = null;
+  private controls: OrbitControls | null = null;
+  private cubies: CubieInfo[] = [];
+  private raycaster: THREE.Raycaster;
+  private mouse: THREE.Vector2;
+  
+  private isAnimating = false;
+  private animationStart = 0;
+  private animationDuration = 120;
   private animationGroup: THREE.Group | null = null;
-  private animationStart: number = 0;
-  private animationAxis: 'x' | 'y' | 'z' = 'x';
-  private animationTarget: number = 0;
-  private animationCurrent: number = 0;
-  private onAnimationComplete: (() => void) | null = null;
-
+  private animationCubies: CubieInfo[] = [];
+  private animationResolve: (() => void) | null = null;
+  
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
+    this.raycaster = new THREE.Raycaster();
+    this.mouse = new THREE.Vector2();
   }
-
-  public init(colors: CubeState): void {
+  
+  init(): void {
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x1a1a2e);
-
+    
     this.camera = new THREE.PerspectiveCamera(
       45,
-      this.canvas.clientWidth / this.canvas.clientHeight,
+      window.innerWidth / window.innerHeight,
       0.1,
-      100
+      1000
     );
     this.camera.position.set(6, 6, 6);
-
+    this.camera.lookAt(0, 0, 0);
+    
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
       antialias: true
     });
-    this.renderer.setSize(this.canvas.clientWidth, this.canvas.clientHeight);
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.setPixelRatio(window.devicePixelRatio);
-
+    
     const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
     this.scene.add(ambientLight);
-
+    
     const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
     directionalLight.position.set(10, 10, 10);
     this.scene.add(directionalLight);
-
+    
     this.controls = new OrbitControls(this.camera, this.canvas);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.05;
-
-    this.raycaster = new THREE.Raycaster();
-    this.mouse = new THREE.Vector2();
-
-    this.createCubies(colors);
-
+    
+    this.createCubies();
+    
     window.addEventListener('resize', this.onResize);
     this.animate();
   }
-
-  private createCubies(colors: CubeState): void {
-    this.cubies.forEach(cubie => this.scene.remove(cubie));
+  
+  private createCubies(): void {
+    if (!this.scene) return;
+    
     this.cubies = [];
-
-    const geometry = new THREE.BoxGeometry(CUBIE_SIZE, CUBIE_SIZE, CUBIE_SIZE);
-
-    for (let i = 0; i < CUBIE_POSITIONS.length; i++) {
-      const pos = CUBIE_POSITIONS[i];
-      const cubieColors = colors[i];
-
-      const materials = cubieColors.map(color => 
-        new THREE.MeshLambertMaterial({ color })
-      );
-
-      const cubie = new THREE.Mesh(geometry, materials);
-      cubie.position.set(pos.x, pos.y, pos.z);
-      cubie.userData = { index: i };
-
-      this.scene.add(cubie);
-      this.cubies.push(cubie);
-    }
-  }
-
-  private onResize = (): void => {
-    const width = this.canvas.clientWidth;
-    const height = this.canvas.clientHeight;
-    this.camera.aspect = width / height;
-    this.camera.updateProjectionMatrix();
-    this.renderer.setSize(width, height);
-  };
-
-  private animate = (): void => {
-    requestAnimationFrame(this.animate);
-
-    this.controls.update();
-
-    if (this.isAnimating && this.animationGroup) {
-      const now = performance.now();
-      const elapsed = now - this.animationStart;
-      const progress = Math.min(elapsed / ANIMATION_DURATION, 1);
-
-      const targetAngle = this.animationTarget * (Math.PI / 2);
-      const currentAngle = this.animationCurrent + (targetAngle - this.animationCurrent) * progress;
-
-      if (this.animationAxis === 'x') {
-        this.animationGroup.rotation.x = currentAngle;
-      } else if (this.animationAxis === 'y') {
-        this.animationGroup.rotation.y = currentAngle;
-      } else if (this.animationAxis === 'z') {
-        this.animationGroup.rotation.z = currentAngle;
-      }
-
-      if (progress >= 1) {
-        this.finishAnimation();
+    
+    const size = 0.94;
+    const gap = 0.06;
+    
+    for (let x = -1; x <= 1; x++) {
+      for (let y = -1; y <= 1; y++) {
+        for (let z = -1; z <= 1; z++) {
+          if (x === 0 && y === 0 && z === 0) continue;
+          
+          const geometry = new THREE.BoxGeometry(size, size, size);
+          
+          const materials = [
+            new THREE.MeshLambertMaterial({ color: 0x333333 }),
+            new THREE.MeshLambertMaterial({ color: 0x333333 }),
+            new THREE.MeshLambertMaterial({ color: 0x333333 }),
+            new THREE.MeshLambertMaterial({ color: 0x333333 }),
+            new THREE.MeshLambertMaterial({ color: 0x333333 }),
+            new THREE.MeshLambertMaterial({ color: 0x333333 })
+          ];
+          
+          const cubie = new THREE.Mesh(geometry, materials);
+          const pos = new THREE.Vector3(
+            x * (size + gap),
+            y * (size + gap),
+            z * (size + gap)
+          );
+          cubie.position.copy(pos);
+          
+          this.scene.add(cubie);
+          this.cubies.push({
+            mesh: cubie,
+            originalPosition: pos.clone()
+          });
+        }
       }
     }
-
-    this.renderer.render(this.scene, this.camera);
-  };
-
-  private finishAnimation(): void {
-    if (!this.animationGroup) return;
-
-    for (const child of this.animationGroup.children) {
-      const mesh = child as THREE.Mesh;
-      this.scene.attach(mesh);
-
-      mesh.position.x = Math.round(mesh.position.x);
-      mesh.position.y = Math.round(mesh.position.y);
-      mesh.position.z = Math.round(mesh.position.z);
-
-      const euler = new THREE.Euler().setFromQuaternion(mesh.quaternion);
-      euler.x = Math.round(euler.x / (Math.PI / 2)) * (Math.PI / 2);
-      euler.y = Math.round(euler.y / (Math.PI / 2)) * (Math.PI / 2);
-      euler.z = Math.round(euler.z / (Math.PI / 2)) * (Math.PI / 2);
-      mesh.rotation.set(euler.x, euler.y, euler.z);
-    }
-
-    this.scene.remove(this.animationGroup);
-    this.animationGroup = null;
-    this.isAnimating = false;
-    this.animationCurrent = 0;
-
-    if (this.onAnimationComplete) {
-      this.onAnimationComplete();
-      this.onAnimationComplete = null;
+  }
+  
+  updateMaterials(state: CubeState): void {
+    for (let i = 0; i < this.cubies.length; i++) {
+      const cubieInfo = this.cubies[i];
+      const colors = state[i];
+      
+      const materials = cubieInfo.mesh.material as THREE.MeshLambertMaterial[];
+      for (let j = 0; j < 6; j++) {
+        materials[j].color.set(colors[j]);
+      }
     }
   }
-
-  public getClickedLayer(
-    clientX: number,
-    clientY: number
-  ): { axis: 'x' | 'y' | 'z'; layer: -1 | 0 | 1; direction: 1 | -1 } | null {
-    if (this.isAnimating) return null;
-
+  
+  getClickedLayer(event: MouseEvent): ClickInfo | null {
+    if (this.isAnimating || !this.camera) return null;
+    
     const rect = this.canvas.getBoundingClientRect();
-    this.mouse.x = ((clientX - rect.left) / rect.width) * 2 - 1;
-    this.mouse.y = -((clientY - rect.top) / rect.height) * 2 + 1;
-
+    this.mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+    this.mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+    
     this.raycaster.setFromCamera(this.mouse, this.camera);
-    const intersects = this.raycaster.intersectObjects(this.cubies);
-
+    const cubieMeshes = this.cubies.map(c => c.mesh);
+    const intersects = this.raycaster.intersectObjects(cubieMeshes);
+    
     if (intersects.length === 0) return null;
-
+    
     const intersect = intersects[0];
-    const normal = intersect.face?.normal;
-    if (!normal) return null;
-
+    const faceNormal = intersect.face?.normal;
+    if (!faceNormal) return null;
+    
     const cubie = intersect.object as THREE.Mesh;
-    const pos = cubie.position;
-
+    
+    const worldNormal = faceNormal.clone();
+    cubie.localToWorld(worldNormal);
+    worldNormal.sub(cubie.position).normalize();
+    
+    const epsilon = 0.5;
     let axis: 'x' | 'y' | 'z';
     let layer: -1 | 0 | 1;
-    let direction: 1 | -1 = 1;
-
-    const absX = Math.abs(normal.x);
-    const absY = Math.abs(normal.y);
-    const absZ = Math.abs(normal.z);
-
-    if (absY > absX && absY > absZ) {
+    
+    if (Math.abs(worldNormal.y) > epsilon) {
       axis = 'y';
-      layer = Math.round(pos.y) as -1 | 0 | 1;
-    } else if (absX > absY && absX > absZ) {
+      const pos = Math.round(cubie.position.y);
+      layer = pos as -1 | 0 | 1;
+    } else if (Math.abs(worldNormal.x) > epsilon) {
       axis = 'x';
-      layer = Math.round(pos.x) as -1 | 0 | 1;
+      const pos = Math.round(cubie.position.x);
+      layer = pos as -1 | 0 | 1;
     } else {
       axis = 'z';
-      layer = Math.round(pos.z) as -1 | 0 | 1;
+      const pos = Math.round(cubie.position.z);
+      layer = pos as -1 | 0 | 1;
     }
-
-    return { axis, layer, direction };
+    
+    return { axis, layer };
   }
-
-  public rotateFace(
+  
+  rotateFace(
     axis: 'x' | 'y' | 'z',
     layer: -1 | 0 | 1,
-    direction: 1 | -1,
-    onComplete?: () => void
-  ): void {
-    if (this.isAnimating) return;
-
-    this.isAnimating = true;
-    this.onAnimationComplete = onComplete || null;
-
-    this.animationGroup = new THREE.Group();
-    this.scene.add(this.animationGroup);
-
-    for (const cubie of this.cubies) {
-      const pos = cubie.position;
-      let match = false;
-
-      if (axis === 'x' && Math.round(pos.x) === layer) match = true;
-      if (axis === 'y' && Math.round(pos.y) === layer) match = true;
-      if (axis === 'z' && Math.round(pos.z) === layer) match = true;
-
-      if (match) {
-        this.animationGroup.attach(cubie);
+    direction: 1 | -1
+  ): Promise<void> {
+    return new Promise((resolve) => {
+      if (this.isAnimating || !this.scene) {
+        resolve();
+        return;
       }
+      
+      this.isAnimating = true;
+      this.animationResolve = resolve;
+      
+      this.animationGroup = new THREE.Group();
+      this.animationCubies = [];
+      
+      const indices = getCubieIndicesForLayer(axis, layer);
+      
+      for (const idx of indices) {
+        const cubieInfo = this.cubies[idx];
+        this.animationGroup.add(cubieInfo.mesh);
+        this.animationCubies.push(cubieInfo);
+      }
+      
+      this.scene.add(this.animationGroup);
+      
+      this.animationStart = performance.now();
+      this.animateRotation(axis, direction);
+    });
+  }
+  
+  private animateRotation(axis: 'x' | 'y' | 'z', direction: 1 | -1): void {
+    const targetAngle = (Math.PI / 2) * direction;
+    
+    const animateFrame = () => {
+      if (!this.isAnimating || !this.animationGroup) return;
+      
+      const now = performance.now();
+      const elapsed = now - this.animationStart;
+      const progress = Math.min(elapsed / this.animationDuration, 1);
+      
+      const easeProgress = 1 - Math.pow(1 - progress, 3);
+      const currentAngle = targetAngle * easeProgress;
+      
+      this.animationGroup.rotation.set(0, 0, 0);
+      
+      if (axis === 'x') this.animationGroup.rotation.x = currentAngle;
+      if (axis === 'y') this.animationGroup.rotation.y = currentAngle;
+      if (axis === 'z') this.animationGroup.rotation.z = currentAngle;
+      
+      if (progress >= 1) {
+        this.finalizeAnimation();
+      } else {
+        requestAnimationFrame(animateFrame);
+      }
+    };
+    
+    requestAnimationFrame(animateFrame);
+  }
+  
+  private finalizeAnimation(): void {
+    if (!this.animationGroup || !this.scene) return;
+    
+    for (const cubieInfo of this.animationCubies) {
+      this.animationGroup.remove(cubieInfo.mesh);
+      this.scene.add(cubieInfo.mesh);
+      
+      cubieInfo.mesh.position.copy(cubieInfo.originalPosition);
+      cubieInfo.mesh.rotation.set(0, 0, 0);
+      cubieInfo.mesh.updateMatrix();
     }
-
-    this.animationAxis = axis;
-    this.animationTarget = direction;
-    this.animationCurrent = 0;
-    this.animationStart = performance.now();
+    
+    this.scene.remove(this.animationGroup);
+    this.animationGroup = null;
+    this.animationCubies = [];
+    this.isAnimating = false;
+    
+    if (this.animationResolve) {
+      this.animationResolve();
+      this.animationResolve = null;
+    }
   }
-
-  public resetCube(colors: CubeState): void {
-    if (this.isAnimating) return;
-    this.createCubies(colors);
+  
+  resetCube(): void {
+    if (!this.scene) return;
+    
+    for (const cubieInfo of this.cubies) {
+      this.scene.remove(cubieInfo.mesh);
+    }
+    this.cubies = [];
+    
+    this.createCubies();
   }
-
-  public dispose(): void {
+  
+  private onResize = (): void => {
+    if (!this.camera || !this.renderer) return;
+    this.camera.aspect = window.innerWidth / window.innerHeight;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+  };
+  
+  private animate = (): void => {
+    requestAnimationFrame(this.animate);
+    
+    if (this.controls) {
+      this.controls.update();
+    }
+    
+    if (this.renderer && this.scene && this.camera) {
+      this.renderer.render(this.scene, this.camera);
+    }
+  };
+  
+  dispose(): void {
     window.removeEventListener('resize', this.onResize);
-    this.controls.dispose();
-    this.renderer.dispose();
-  }
-
-  public updateMaterials(colors: CubeState): void {
-    for (let i = 0; i < this.cubies.length; i++) {
-      const cubie = this.cubies[i];
-      const cubieColors = colors[i];
-
-      for (let j = 0; j < 6; j++) {
-        const material = cubie.material[j] as THREE.MeshLambertMaterial;
-        material.color.set(cubieColors[j]);
-      }
+    
+    if (this.controls) {
+      this.controls.dispose();
+    }
+    
+    if (this.renderer) {
+      this.renderer.dispose();
     }
   }
 }

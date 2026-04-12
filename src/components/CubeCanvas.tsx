@@ -1,14 +1,15 @@
 import React, { useRef, useEffect } from 'react';
-import { CubeRenderer } from '../utils/cubeRenderer';
-import { CubeState } from '../utils/cubeState';
+import { CubeRenderer, ClickInfo } from '../utils/cubeRenderer';
 
 interface CubeCanvasProps {
-  colors: CubeState;
-  onLayerClick: (axis: 'x' | 'y' | 'z', layer: -1 | 0 | 1, direction: 1 | -1) => void;
-  enabled: boolean;
+  onCanvasClick: (clickInfo: ClickInfo | null) => void;
+  onRendererInit: (renderer: CubeRenderer) => void;
 }
 
-export const CubeCanvas: React.FC<CubeCanvasProps> = ({ colors, onLayerClick, enabled }) => {
+export const CubeCanvas: React.FC<CubeCanvasProps> = ({
+  onCanvasClick,
+  onRendererInit
+}) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const rendererRef = useRef<CubeRenderer | null>(null);
 
@@ -16,27 +17,19 @@ export const CubeCanvas: React.FC<CubeCanvasProps> = ({ colors, onLayerClick, en
     if (!canvasRef.current) return;
 
     const renderer = new CubeRenderer(canvasRef.current);
-    renderer.init(colors);
+    renderer.init();
     rendererRef.current = renderer;
+    onRendererInit(renderer);
 
     return () => {
       renderer.dispose();
     };
   }, []);
 
-  useEffect(() => {
-    if (rendererRef.current) {
-      rendererRef.current.updateMaterials(colors);
-    }
-  }, [colors]);
-
   const handleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (!enabled || !rendererRef.current) return;
-
-    const result = rendererRef.current.getClickedLayer(e.clientX, e.clientY);
-    if (result) {
-      onLayerClick(result.axis, result.layer, result.direction);
-    }
+    if (!rendererRef.current) return;
+    const clickInfo = rendererRef.current.getClickedLayer(e.nativeEvent);
+    onCanvasClick(clickInfo);
   };
 
   return (

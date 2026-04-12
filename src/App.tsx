@@ -1,122 +1,89 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useCallback } from 'react';
 import { CubeCanvas } from './components/CubeCanvas';
 import { Controls } from './components/Controls';
-import {
-  createInitialState,
-  rotateFaceColors,
-  CubeState
-} from './utils/cubeState';
-import { CubeRenderer } from './utils/cubeRenderer';
+import { CubeRenderer, ClickInfo } from './utils/cubeRenderer';
+import { createInitialState, rotateFaceColors, CubeState } from './utils/cubeState';
 
 const App: React.FC = () => {
   const [cubeState, setCubeState] = useState<CubeState>(createInitialState);
   const [isPaused, setIsPaused] = useState(false);
-  const [isAnimating, setIsAnimating] = useState(false);
   const rendererRef = useRef<CubeRenderer | null>(null);
+  const isAnimatingRef = useRef(false);
 
-  useEffect(() => {
-    const canvas = document.querySelector('canvas');
-    if (canvas && !rendererRef.current) {
-      rendererRef.current = new CubeRenderer(canvas);
-      rendererRef.current.init(cubeState);
-    }
+  const handleRendererInit = useCallback((renderer: CubeRenderer) => {
+    rendererRef.current = renderer;
+    renderer.updateMaterials(cubeState);
   }, []);
 
-  useEffect(() => {
-    if (rendererRef.current) {
-      rendererRef.current.updateMaterials(cubeState);
+  const handleCanvasClick = useCallback(async (clickInfo: ClickInfo | null) => {
+    if (isPaused || !clickInfo || !rendererRef.current || isAnimatingRef.current) {
+      return;
     }
-  }, [cubeState]);
 
-  const handleLayerClick = (
-    axis: 'x' | 'y' | 'z',
-    layer: -1 | 0 | 1,
-    direction: 1 | -1
-  ) => {
-    if (isAnimating || isPaused) return;
+    isAnimatingRef.current = true;
 
-    setIsAnimating(true);
+    const { axis, layer } = clickInfo;
+    const direction: 1 | -1 = 1;
+
+    await rendererRef.current.rotateFace(axis, layer, direction);
+
     const newState = rotateFaceColors(cubeState, axis, layer, direction);
+    setCubeState(newState);
+    rendererRef.current.updateMaterials(newState);
 
-    if (rendererRef.current) {
-      rendererRef.current.rotateFace(axis, layer, direction, () => {
-        setCubeState(newState);
-        setIsAnimating(false);
-      });
-    } else {
-      setCubeState(newState);
-      setIsAnimating(false);
-    }
-  };
+    isAnimatingRef.current = false;
+  }, [isPaused, cubeState]);
 
-  const handleScramble = async () => {
-    if (isAnimating) return;
-
-    setIsAnimating(true);
-    let currentState = cubeState;
-
+  const scramble = useCallback(async () => {
+    if (!rendererRef.current || isAnimatingRef.current) return;
+    
+    isAnimatingRef.current = true;
+    
     const axes: ('x' | 'y' | 'z')[] = ['x', 'y', 'z'];
     const layers: (-1 | 0 | 1)[] = [-1, 0, 1];
-    const directions: (1 | -1)[] = [1, -1];
-
-    const doScrambleStep = (step: number) => {
-      if (step >= 20) {
-        setIsAnimating(false);
-        return;
-      }
-
+    
+    let currentState = cubeState;
+    
+    for (let i = 0; i < 20; i++) {
       const axis = axes[Math.floor(Math.random() * axes.length)];
       const layer = layers[Math.floor(Math.random() * layers.length)];
-      const direction = directions[Math.floor(Math.random() * directions.length)];
-
+      const direction: 1 | -1 = Math.random() > 0.5 ? 1 : -1;
+      
+      await rendererRef.current.rotateFace(axis, layer, direction);
+      
       currentState = rotateFaceColors(currentState, axis, layer, direction);
+      setCubeState(currentState);
+      rendererRef.current.updateMaterials(currentState);
+    }
+    
+    isAnimatingRef.current = false;
+  }, [cubeState]);
 
-      if (rendererRef.current) {
-        rendererRef.current.rotateFace(axis, layer, direction, () => {
-          setCubeState(currentState);
-          doScrambleStep(step + 1);
-        });
-      } else {
-        setCubeState(currentState);
-        doScrambleStep(step + 1);
-      }
-    };
-
-    doScrambleStep(0);
-  };
-
-  const handleReset = () => {
-    if (isAnimating) return;
-
+  const reset = useCallback(() => {
+    if (!rendererRef.current || isAnimatingRef.current) return;
+    
     const initialState = createInitialState();
     setCubeState(initialState);
+    rendererRef.current.resetCube();
+    rendererRef.current.updateMaterials(initialState);
+  }, []);
 
-    if (rendererRef.current) {
-      rendererRef.current.resetCube(initialState);
-    }
-  };
-
-  const handleTogglePause = () => {
-    setIsPaused(!isPaused);
-  };
+  const togglePause = useCallback(() => {
+    setIsPaused(prev => !prev);
+  }, []);
 
   return (
-    <div className="min-h-screen bg-gray-900 flex flex-col">
-      <div className="flex-1 relative">
-        <CubeCanvas
-          colors={cubeState}
-          onLayerClick={handleLayerClick}
-          enabled={!isPaused && !isAnimating}
-        />
-      </div>
-      <div className="p-4">
-        <Controls
-          onScramble={handleScramble}
-          onReset={handleReset}
-          togglePause={handleTogglePause}
-          isPaused={isPaused}
-        />
-      </div>
+    <div className="w-screen h-screen bg-gray-900 relative">
+      <CubeCanvas
+        onCanvasClick={handleCanvasClick}
+        onRendererInit={handleRendererInit}
+      />
+      <Controls
+        onScramble={scramble}
+        onReset={reset}
+        isPaused={isPaused}
+        onTogglePause={togglePause}
+      />
     </div>
   );
 };
