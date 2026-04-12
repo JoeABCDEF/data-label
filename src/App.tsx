@@ -3,6 +3,7 @@ import { CubeCanvas } from './components/CubeCanvas';
 import { Controls } from './components/Controls';
 import { createInitialState, rotateFaceColors, type CubeState } from './utils/cubeState';
 import { CubeRenderer, type ClickedLayerInfo } from './utils/cubeRenderer';
+import { solveCube, type Move } from './utils/solver';
 
 const INITIAL_STATE = createInitialState();
 
@@ -32,6 +33,8 @@ function App() {
   const [_cubeState, setCubeState] = useState<CubeState>(() => createInitialState());
   const [isPaused, setIsPaused] = useState(false);
   const [isScrambling, setIsScrambling] = useState(false);
+  const [isSolving, setIsSolving] = useState(false);
+  const [solvedMessage, setSolvedMessage] = useState<string>('');
   const rendererRef = useRef<CubeRenderer | null>(null);
   const isAnimatingRef = useRef(false);
 
@@ -60,7 +63,7 @@ function App() {
   );
 
   const handleScramble = useCallback(async () => {
-    if (isAnimatingRef.current || isScrambling) return;
+    if (isAnimatingRef.current || isScrambling || isSolving) return;
 
     const moves = generateScrambleMoves(20);
     setIsScrambling(true);
@@ -74,7 +77,49 @@ function App() {
     } finally {
       setIsScrambling(false);
     }
-  }, [isScrambling]);
+  }, [isScrambling, isSolving]);
+
+  const handleSolve = useCallback(async () => {
+    if (isAnimatingRef.current || isScrambling || isSolving) return;
+
+    setIsSolving(true);
+    setSolvedMessage('');
+
+    try {
+      const currentState = _cubeState;
+      
+      const moves = solveCube(currentState);
+      
+      if (moves.length === 0) {
+        const isAlreadySolved = (() => {
+          const targetKey = (() => {
+            const t = createInitialState();
+            return t.map(c => 
+              `${c.right},${c.left},${c.top},${c.bottom},${c.front},${c.back}`
+            ).join('|');
+          })();
+          const currentKey = currentState.map(c => 
+            `${c.right},${c.left},${c.top},${c.bottom},${c.front},${c.back}`
+          ).join('|');
+          return currentKey === targetKey;
+        })();
+        
+        if (isAlreadySolved) {
+          setSolvedMessage('魔方已还原');
+          setTimeout(() => setSolvedMessage(''), 2000);
+        }
+        return;
+      }
+
+      for (const move of moves) {
+        if (!rendererRef.current) break;
+        await rendererRef.current.rotateFace(move.axis, move.layer, move.direction);
+        setCubeState((prev) => rotateFaceColors(prev, move.axis, move.layer, move.direction));
+      }
+    } finally {
+      setIsSolving(false);
+    }
+  }, [_cubeState, isScrambling, isSolving]);
 
   const handleReset = useCallback(() => {
     if (isAnimatingRef.current) return;
@@ -93,6 +138,9 @@ function App() {
       <header className="p-6 text-center">
         <h1 className="text-3xl font-bold text-white">3D 魔方</h1>
         <p className="text-gray-400 mt-2">点击魔方的方块旋转对应层，拖拽空白区域旋转视角</p>
+        {solvedMessage && (
+          <p className="text-green-400 mt-4 text-xl font-semibold">{solvedMessage}</p>
+        )}
       </header>
       <CubeCanvas
         initialState={INITIAL_STATE}
@@ -105,6 +153,8 @@ function App() {
         isPaused={isPaused}
         onTogglePause={handleTogglePause}
         isScrambling={isScrambling}
+        onSolve={handleSolve}
+        isSolving={isSolving}
       />
     </div>
   );
