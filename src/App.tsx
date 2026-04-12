@@ -3,6 +3,7 @@ import { CubeCanvas } from './components/CubeCanvas';
 import { Controls } from './components/Controls';
 import { createInitialState, rotateFaceColors, type CubeState } from './utils/cubeState';
 import { CubeRenderer, type ClickedLayerInfo } from './utils/cubeRenderer';
+import { solveCube, type Move } from './utils/solver';
 
 const INITIAL_STATE = createInitialState();
 
@@ -32,8 +33,11 @@ function App() {
   const [_cubeState, setCubeState] = useState<CubeState>(() => createInitialState());
   const [isPaused, setIsPaused] = useState(false);
   const [isScrambling, setIsScrambling] = useState(false);
+  const [isSolving, setIsSolving] = useState(false);
+  const [showSolvedMessage, setShowSolvedMessage] = useState(false);
   const rendererRef = useRef<CubeRenderer | null>(null);
   const isAnimatingRef = useRef(false);
+  const cubeStateRef = useRef<CubeState>(INITIAL_STATE);
 
   const executeRotation = useCallback(
     async (axis: 'x' | 'y' | 'z', layer: -1 | 0 | 1, direction: 1 | -1 = 1) => {
@@ -43,7 +47,9 @@ function App() {
 
       try {
         await rendererRef.current.rotateFace(axis, layer, direction);
-        setCubeState((prev) => rotateFaceColors(prev, axis, layer, direction));
+        const newState = rotateFaceColors(cubeStateRef.current, axis, layer, direction);
+        cubeStateRef.current = newState;
+        setCubeState(newState);
       } finally {
         isAnimatingRef.current = false;
       }
@@ -69,7 +75,9 @@ function App() {
       for (const move of moves) {
         if (!rendererRef.current) break;
         await rendererRef.current.rotateFace(move.axis, move.layer, move.direction);
-        setCubeState((prev) => rotateFaceColors(prev, move.axis, move.layer, move.direction));
+        const newState = rotateFaceColors(cubeStateRef.current, move.axis, move.layer, move.direction);
+        cubeStateRef.current = newState;
+        setCubeState(newState);
       }
     } finally {
       setIsScrambling(false);
@@ -81,12 +89,48 @@ function App() {
     if (rendererRef.current) {
       rendererRef.current.resetCube(INITIAL_STATE);
     }
+    cubeStateRef.current = createInitialState();
     setCubeState(createInitialState());
   }, []);
 
   const handleTogglePause = useCallback(() => {
     setIsPaused((prev) => !prev);
   }, []);
+
+  const handleSolve = useCallback(async () => {
+    if (isAnimatingRef.current || isSolving || isScrambling) return;
+
+    setIsSolving(true);
+
+    try {
+      const currentState = cubeStateRef.current;
+      
+      const moves = await new Promise<Move[]>((resolve) => {
+        setTimeout(() => {
+          const result = solveCube(currentState);
+          resolve(result);
+        }, 0);
+      });
+      
+      if (moves.length === 0) {
+        setShowSolvedMessage(true);
+        setTimeout(() => {
+          setShowSolvedMessage(false);
+        }, 2000);
+        return;
+      }
+
+      for (const move of moves) {
+        if (!rendererRef.current) break;
+        await rendererRef.current.rotateFace(move.axis, move.layer, move.direction);
+        const newState = rotateFaceColors(cubeStateRef.current, move.axis, move.layer, move.direction);
+        cubeStateRef.current = newState;
+        setCubeState(newState);
+      }
+    } finally {
+      setIsSolving(false);
+    }
+  }, [isSolving, isScrambling]);
 
   return (
     <div className="min-h-screen flex flex-col bg-gray-900">
@@ -105,6 +149,9 @@ function App() {
         isPaused={isPaused}
         onTogglePause={handleTogglePause}
         isScrambling={isScrambling}
+        onSolve={handleSolve}
+        isSolving={isSolving}
+        showSolvedMessage={showSolvedMessage}
       />
     </div>
   );
