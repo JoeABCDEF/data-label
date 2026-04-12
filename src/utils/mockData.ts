@@ -14,15 +14,15 @@ const today = new Date();
 
 const taskNames = [
   '需求分析',
-  'UI 设计',
+  'UI 设计稿',
   '前端开发',
-  '后端开发',
+  '后端接口开发',
   '数据库设计',
-  'API 接口开发',
+  'API 文档编写',
   '单元测试',
   '集成测试',
   '性能优化',
-  '文档编写',
+  '代码审查',
   '部署上线',
   '用户培训'
 ];
@@ -37,39 +37,39 @@ const assignees = [
 ];
 
 const colors = [
-  '#3b82f6',
-  '#10b981',
-  '#f59e0b',
-  '#ef4444',
-  '#8b5cf6',
-  '#06b6d4',
-  '#ec4899',
-  '#6366f1',
-  '#14b8a6',
-  '#f97316',
-  '#84cc16',
-  '#eab308'
+  '#3498db',
+  '#2ecc71',
+  '#e74c3c',
+  '#f39c12',
+  '#9b59b6',
+  '#1abc9c',
+  '#e67e22',
+  '#34495e',
+  '#27ae60',
+  '#d35400',
+  '#8e44ad',
+  '#2980b9'
 ];
 
-function generateRandomDate(offsetRange: number = 45): Date {
-  const randomOffset = Math.floor(Math.random() * (offsetRange * 2 + 1)) - offsetRange;
-  return addDays(today, randomOffset);
+function createTasks(): Task[] {
+  const tasks: Task[] = [];
+  for (let i = 0; i < 12; i++) {
+    const startOffset = -30 + Math.floor(Math.random() * 60);
+    const duration = 3 + Math.floor(Math.random() * 18);
+    const startDateVal = addDays(today, startOffset);
+    const endDateVal = addDays(startDateVal, duration);
+    
+    tasks.push({
+      id: `task-${i + 1}`,
+      name: taskNames[i],
+      assignee: assignees[i % assignees.length],
+      startDate: formatDate(startDateVal),
+      endDate: formatDate(endDateVal),
+      color: colors[i],
+      progress: Math.floor(Math.random() * 101)
+    });
+  }
+  return tasks;
 }
 
-export const initialTasks: Task[] = [];
-
-for (let i = 0; i < 12; i++) {
-  const duration = Math.floor(Math.random() * 18) + 3;
-  const startDate = generateRandomDate(45);
-  const endDate = addDays(startDate, duration);
-  
-  initialTasks.push({
-    id: `task-${i + 1}`,
-    name: taskNames[i],
-    assignee: assignees[i % assignees.length],
-    startDate: formatDate(startDate),
-    endDate: formatDate(endDate),
-    color: colors[i],
-    progress: Math.floor(Math.random() * 101)
-  });
-}
+export const initialTasks: Task[] = createTasks();

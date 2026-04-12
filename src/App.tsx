@@ -1,17 +1,14 @@
 import { useState } from 'react';
-import type { Task } from './utils/mockData';
-import { initialTasks } from './utils/mockData';
-import { GanttChart } from './components/GanttChart';
-import styles from './App.module.css';
-
-const DAY_WIDTH = 48;
+import GanttChart from './components/GanttChart';
+import { initialTasks, Task } from './utils/mockData';
 
 function App() {
   const [tasks, setTasks] = useState<Task[]>(initialTasks);
+  const today = new Date();
 
-  const handleUpdateTask = (taskId: string, updates: Partial<Task>) => {
+  const handleUpdateTask = (id: string, updates: Partial<Task>) => {
     setTasks(prev => prev.map(task => 
-      task.id === taskId ? { ...task, ...updates } : task
+      task.id === id ? { ...task, ...updates } : task
     ));
   };
 
@@ -20,18 +17,13 @@ function App() {
   };
 
   return (
-    <div className={styles.app}>
-      <header className={styles.header}>
-        <h1 className={styles.title}>项目甘特图</h1>
-      </header>
-      <main className={styles.main}>
-        <GanttChart
-          tasks={tasks}
-          onUpdateTask={handleUpdateTask}
-          onReorderTasks={handleReorderTasks}
-          dayWidth={DAY_WIDTH}
-        />
-      </main>
+    <div style={{ width: '100%', height: '100vh', margin: 0, padding: 0 }}>
+      <GanttChart
+        tasks={tasks}
+        onUpdateTask={handleUpdateTask}
+        onReorderTasks={handleReorderTasks}
+        today={today}
+      />
     </div>
   );
 }

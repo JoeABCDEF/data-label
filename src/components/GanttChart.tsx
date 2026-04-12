@@ -1,101 +1,118 @@
-import { useMemo } from 'react';
-import type { Task } from '../utils/mockData';
-import { addDays } from '../utils/dateUtils';
-import { TimeHeader } from './TimeHeader';
-import { TaskRow } from './TaskRow';
-import { useRowReorder } from '../hooks/useDrag';
+import React, { useMemo } from 'react';
 import styles from './GanttChart.module.css';
+import { Task } from '../utils/mockData';
+import TimeHeader from './TimeHeader';
+import TaskRow from './TaskRow';
+import { useRowReorder } from '../hooks/useDrag';
+import { eachDayOfInterval } from 'date-fns';
+import { daysBetween, addDays } from '../utils/dateUtils';
 
 interface GanttChartProps {
   tasks: Task[];
-  onUpdateTask: (taskId: string, updates: Partial<Task>) => void;
+  onUpdateTask: (id: string, updates: Partial<Task>) => void;
   onReorderTasks: (newTasks: Task[]) => void;
-  dayWidth: number;
+  today: Date;
 }
 
-export function GanttChart({
+const GanttChart: React.FC<GanttChartProps> = ({
   tasks,
   onUpdateTask,
   onReorderTasks,
-  dayWidth
-}: GanttChartProps) {
-  const today = new Date();
-  const timelineStartDate = addDays(today, -45);
-  const timelineEndDate = addDays(today, 45);
+  today
+}) => {
+  const dayWidth = 40;
+  const totalDays = 91;
+  
+  const timelineStartDate = useMemo(() => addDays(today, -45), [today]);
+  const timelineEndDate = useMemo(() => addDays(today, 45), [today]);
+  
+  const days = useMemo(() => 
+    eachDayOfInterval({ start: timelineStartDate, end: timelineEndDate }),
+    [timelineStartDate, timelineEndDate]
+  );
+  
+  const todayPosition = useMemo(() => 
+    daysBetween(timelineStartDate, today) * dayWidth,
+    [timelineStartDate, today, dayWidth]
+  );
 
-  const days = useMemo(() => {
-    const result: Date[] = [];
-    let current = new Date(timelineStartDate);
-    while (current <= timelineEndDate) {
-      result.push(new Date(current));
-      current = addDays(current, 1);
-    }
-    return result;
-  }, [timelineStartDate, timelineEndDate]);
+  const {
+    draggedIndex,
+    hoverIndex,
+    handleDragStart,
+    handleDragEnter,
+    handleDragEnd
+  } = useRowReorder(tasks, onReorderTasks);
 
-  const { dragIndex, dropIndex, handleRowMouseDown } = useRowReorder({
-    tasks,
-    onReorder: onReorderTasks
-  });
-
-  const todayIndex = useMemo(() => {
-    return days.findIndex(d => {
-      return d.toDateString() === today.toDateString();
-    });
-  }, [days, today]);
-
-  const timelineWidth = days.length * dayWidth;
+  const totalWidth = days.length * dayWidth;
 
   return (
     <div className={styles.container}>
-      <div className={styles.taskList}>
-        <div className={styles.listHeader}>任务列表</div>
-        <div className={styles.listBody}>
+      <div className={styles.headerWrapper}>
+        <div className={styles.headerSpacer} />
+        <div className={styles.headerTimeline}>
+          <div style={{ width: totalWidth }}>
+            <TimeHeader
+              startDate={timelineStartDate}
+              endDate={timelineEndDate}
+              dayWidth={dayWidth}
+              today={today}
+            />
+          </div>
+        </div>
+      </div>
+      
+      <div
+        className={styles.ganttBody}
+        onMouseUp={handleDragEnd}
+      >
+        <div className={styles.taskList}>
           {tasks.map((task, index) => (
             <div
               key={task.id}
-              className={styles.listRow}
-              style={{ opacity: dragIndex === index ? 0.5 : 1 }}
-              onMouseDown={(e) => handleRowMouseDown(index, e)}
+              className={`${styles.taskRow} ${draggedIndex === index ? styles.dragging : ''}`}
+              style={{ height: 48 }}
+              onMouseEnter={() => handleDragEnter(index)}
             >
-              <div className={styles.listTaskName}>{task.name}</div>
-              <div className={styles.listAssignee}>{task.assignee}</div>
+              <div
+                className={styles.taskListCell}
+                onMouseDown={(e) => handleDragStart(e, index)}
+              >
+                <div className={styles.taskName}>{task.name}</div>
+                <div className={styles.taskAssignee}>负责人: {task.assignee}</div>
+              </div>
             </div>
           ))}
         </div>
-      </div>
-      <div className={styles.timelineContainer}>
-        <div className={styles.timelineScroll}>
-          <div className={styles.timelineContent} style={{ width: `${timelineWidth}px` }}>
-            <TimeHeader days={days} dayWidth={dayWidth} />
+        
+        <div className={styles.timelineContainer}>
+          <div
+            className={styles.timelineScrollContent}
+            style={{ width: totalWidth }}
+          >
             <div
-              className={styles.rowsContainer}
-              style={{ width: `${timelineWidth}px` }}
-            >
-              {todayIndex !== -1 && (
-                <div
-                  className={styles.todayLine}
-                  style={{ left: `${todayIndex * dayWidth}px` }}
-                />
-              )}
-              {tasks.map((task, index) => (
-                <div key={task.id} className={styles.rowWrapper}>
-                  {dropIndex === index && dragIndex !== null && dragIndex !== index && (
-                    <div className={styles.dropIndicator} />
-                  )}
-                  <TaskRow
-                    task={task}
-                    dayWidth={dayWidth}
-                    timelineStartDate={timelineStartDate}
-                    onUpdate={(updates) => onUpdateTask(task.id, updates)}
-                    isDraggingRow={dragIndex === index}
-                  />
-                </div>
-              ))}
-            </div>
+              className={styles.todayLine}
+              style={{ left: todayPosition }}
+            />
+            
+            {tasks.map((task, index) => (
+              <TaskRow
+                key={task.id}
+                task={task}
+                onUpdate={(updates) => onUpdateTask(task.id, updates)}
+                dayWidth={dayWidth}
+                timelineStartDate={timelineStartDate}
+                isDragging={draggedIndex === index}
+                isHovered={hoverIndex === index}
+                onDragStart={(e) => handleDragStart(e, index)}
+                onDragEnter={() => handleDragEnter(index)}
+              />
+            ))}
           </div>
         </div>
       </div>
     </div>
   );
-}
+};
+
+export default GanttChart;

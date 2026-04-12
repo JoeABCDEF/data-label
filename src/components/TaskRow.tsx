@@ -1,77 +1,95 @@
-import type { Task } from '../utils/mockData';
-import { useTaskDrag } from '../hooks/useDrag';
-import { parseDate, daysBetween } from '../utils/dateUtils';
+import React from 'react';
 import styles from './TaskRow.module.css';
+import { Task } from '../utils/mockData';
+import { useTaskDrag } from '../hooks/useDrag';
+import { daysBetween, parseDate } from '../utils/dateUtils';
 
 interface TaskRowProps {
   task: Task;
+  onUpdate: (updates: Partial<Task>) => void;
   dayWidth: number;
   timelineStartDate: Date;
-  onUpdate: (updates: Partial<Task>) => void;
-  isDraggingRow?: boolean;
+  isDragging: boolean;
+  isHovered: boolean;
+  onDragStart: (e: React.MouseEvent) => void;
+  onDragEnter: () => void;
 }
 
-export function TaskRow({
+const TaskRow: React.FC<TaskRowProps> = ({
   task,
+  onUpdate,
   dayWidth,
   timelineStartDate,
-  onUpdate,
-  isDraggingRow
-}: TaskRowProps) {
-  const { isDragging, isResizing, handleMouseDown, handleResizeMouseDown } = useTaskDrag({
-    task,
-    onUpdate,
-    dayWidth
-  });
+  isDragging,
+  isHovered,
+  onDragStart,
+  onDragEnter
+}) => {
+  const {
+    handleMouseDown,
+    handleResizeMouseDown
+  } = useTaskDrag(task, onUpdate, dayWidth, timelineStartDate);
 
-  const startDate = parseDate(task.startDate);
-  const endDate = parseDate(task.endDate);
-  const daysFromStart = daysBetween(timelineStartDate, startDate);
-  const duration = daysBetween(startDate, endDate);
-
-  const barLeft = daysFromStart * dayWidth;
-  const barWidth = duration * dayWidth;
+  const taskStart = parseDate(task.startDate);
+  const taskEnd = parseDate(task.endDate);
+  const daysFromStart = daysBetween(timelineStartDate, taskStart);
+  const taskDuration = daysBetween(taskStart, taskEnd) + 1;
+  
+  const leftPosition = daysFromStart * dayWidth;
+  const width = taskDuration * dayWidth;
 
   const darkerColor = adjustColor(task.color, -30);
 
   return (
     <div
-      className={styles.row}
-      style={{ opacity: isDraggingRow ? 0.5 : 1 }}
+      className={`${styles.taskRow} ${isDragging ? styles.dragging : ''}`}
+      onMouseEnter={onDragEnter}
     >
       <div
-        className={styles.taskBar}
-        style={{
-          left: `${barLeft}px`,
-          width: `${barWidth}px`,
-          backgroundColor: task.color,
-          cursor: isDragging || isResizing ? 'grabbing' : 'grab'
-        }}
-        onMouseDown={handleMouseDown}
+        className={styles.taskListCell}
+        onMouseDown={onDragStart}
       >
+        <div className={styles.taskName}>{task.name}</div>
+        <div className={styles.taskAssignee}>负责人: {task.assignee}</div>
+      </div>
+      <div className={styles.timelineCell}>
+        {isHovered && (
+          <div className={styles.dropIndicator} style={{ top: 0 }} />
+        )}
         <div
-          className={styles.progressBar}
+          className={styles.taskBar}
           style={{
-            width: `${task.progress}%`,
-            backgroundColor: darkerColor
+            left: leftPosition,
+            width: width,
+            backgroundColor: task.color
           }}
-        />
-        <div className={styles.taskName}>
-          {task.name}
+          onMouseDown={handleMouseDown}
+        >
+          <div
+            className={styles.progressFill}
+            style={{
+              width: `${task.progress}%`,
+              backgroundColor: darkerColor
+            }}
+          />
+          <div className={styles.taskBarText}>{task.name}</div>
+          <div
+            className={styles.resizeHandle}
+            onMouseDown={handleResizeMouseDown}
+          />
         </div>
-        <div
-          className={styles.resizeHandle}
-          onMouseDown={handleResizeMouseDown}
-        />
       </div>
     </div>
   );
-}
+};
 
 function adjustColor(color: string, amount: number): string {
   const hex = color.replace('#', '');
-  const r = Math.max(0, Math.min(255, parseInt(hex.substr(0, 2), 16) + amount));
-  const g = Math.max(0, Math.min(255, parseInt(hex.substr(2, 2), 16) + amount));
-  const b = Math.max(0, Math.min(255, parseInt(hex.substr(4, 2), 16) + amount));
-  return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
+  const num = parseInt(hex, 16);
+  const r = Math.max(0, Math.min(255, (num >> 16) + amount));
+  const g = Math.max(0, Math.min(255, ((num >> 8) & 0x00FF) + amount));
+  const b = Math.max(0, Math.min(255, (num & 0x0000FF) + amount));
+  return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, '0')}`;
 }
+
+export default TaskRow;

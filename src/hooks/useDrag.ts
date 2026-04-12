@@ -1,90 +1,90 @@
-import { useState, useCallback, useEffect, useRef } from 'react';
-import type { Task } from '../utils/mockData';
-import { parseDate, formatDate, daysBetween, addDays } from '../utils/dateUtils';
+import { useState, useRef, useCallback, useEffect } from 'react';
+import { Task } from '../utils/mockData';
+import { daysBetween, addDays, parseDate, formatDate } from '../utils/dateUtils';
 
-interface UseTaskDragParams {
-  task: Task;
-  onUpdate: (updates: Partial<Task>) => void;
-  dayWidth: number;
-}
-
-interface UseTaskDragResult {
-  isDragging: boolean;
-  isResizing: boolean;
-  handleMouseDown: (e: React.MouseEvent) => void;
-  handleResizeMouseDown: (e: React.MouseEvent) => void;
-}
-
-export function useTaskDrag({
-  task,
-  onUpdate,
-  dayWidth
-}: UseTaskDragParams): UseTaskDragResult {
+export function useTaskDrag(
+  task: Task,
+  onUpdate: (updates: Partial<Task>) => void,
+  dayWidth: number,
+  timelineStartDate: Date
+) {
   const [isDragging, setIsDragging] = useState(false);
   const [isResizing, setIsResizing] = useState(false);
   const dragStartXRef = useRef(0);
-  const originalStartDateRef = useRef('');
-  const originalEndDateRef = useRef('');
+  const initialTaskRef = useRef<Task | null>(null);
 
   const handleMouseDown = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
-    e.stopPropagation();
     setIsDragging(true);
     dragStartXRef.current = e.clientX;
-    originalStartDateRef.current = task.startDate;
-    originalEndDateRef.current = task.endDate;
+    initialTaskRef.current = { ...task };
   }, [task]);
 
   const handleResizeMouseDown = useCallback((e: React.MouseEvent) => {
-    e.preventDefault();
     e.stopPropagation();
+    e.preventDefault();
     setIsResizing(true);
     dragStartXRef.current = e.clientX;
-    originalEndDateRef.current = task.endDate;
+    initialTaskRef.current = { ...task };
   }, [task]);
 
   useEffect(() => {
-    if (!isDragging && !isResizing) return;
-
     const handleMouseMove = (e: MouseEvent) => {
-      const deltaX = e.clientX - dragStartXRef.current;
-      const daysDelta = Math.round(deltaX / dayWidth);
+      if (!initialTaskRef.current) return;
 
       if (isDragging) {
-        const originalStart = parseDate(originalStartDateRef.current);
-        const originalEnd = parseDate(originalEndDateRef.current);
-        const newStart = addDays(originalStart, daysDelta);
-        const newEnd = addDays(originalEnd, daysDelta);
+        const deltaX = e.clientX - dragStartXRef.current;
+        const daysDelta = Math.round(deltaX / dayWidth);
+        
+        const initialStart = parseDate(initialTaskRef.current.startDate);
+        const initialEnd = parseDate(initialTaskRef.current.endDate);
+        const duration = daysBetween(initialStart, initialEnd);
+        
+        const newStart = addDays(initialStart, daysDelta);
+        const newEnd = addDays(newStart, duration);
+        
         onUpdate({
           startDate: formatDate(newStart),
           endDate: formatDate(newEnd)
         });
-      } else if (isResizing) {
-        const originalStart = parseDate(task.startDate);
-        const originalEnd = parseDate(originalEndDateRef.current);
-        const newEnd = addDays(originalEnd, daysDelta);
-        const duration = daysBetween(newEnd, originalStart);
-        if (duration >= 1) {
-          onUpdate({
-            endDate: formatDate(newEnd)
-          });
+      }
+
+      if (isResizing) {
+        const deltaX = e.clientX - dragStartXRef.current;
+        const daysDelta = Math.round(deltaX / dayWidth);
+        
+        const initialStart = parseDate(initialTaskRef.current.startDate);
+        const initialEnd = parseDate(initialTaskRef.current.endDate);
+        
+        let newEnd = addDays(initialEnd, daysDelta);
+        const newDuration = daysBetween(initialStart, newEnd);
+        
+        if (newDuration < 1) {
+          newEnd = addDays(initialStart, 1);
         }
+        
+        onUpdate({
+          endDate: formatDate(newEnd)
+        });
       }
     };
 
     const handleMouseUp = () => {
       setIsDragging(false);
       setIsResizing(false);
+      initialTaskRef.current = null;
     };
 
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mouseup', handleMouseUp);
+    if (isDragging || isResizing) {
+      window.addEventListener('mousemove', handleMouseMove);
+      window.addEventListener('mouseup', handleMouseUp);
+    }
 
     return () => {
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mouseup', handleMouseUp);
     };
-  }, [isDragging, isResizing, dayWidth, onUpdate, task.startDate]);
+  }, [isDragging, isResizing, dayWidth, onUpdate]);
 
   return {
     isDragging,
@@ -94,77 +94,43 @@ export function useTaskDrag({
   };
 }
 
-interface UseRowReorderParams {
-  tasks: Task[];
-  onReorder: (newTasks: Task[]) => void;
-}
+export function useRowReorder(
+  tasks: Task[],
+  onReorder: (newTasks: Task[]) => void
+) {
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
+  const [hoverIndex, setHoverIndex] = useState<number | null>(null);
+  const draggedItemRef = useRef<Task | null>(null);
 
-interface UseRowReorderResult {
-  dragIndex: number | null;
-  dropIndex: number | null;
-  handleRowMouseDown: (index: number, e: React.MouseEvent) => void;
-}
-
-export function useRowReorder({
-  tasks,
-  onReorder
-}: UseRowReorderParams): UseRowReorderResult {
-  const [dragIndex, setDragIndex] = useState<number | null>(null);
-  const [dropIndex, setDropIndex] = useState<number | null>(null);
-
-  const handleRowMouseDown = useCallback((index: number, e: React.MouseEvent) => {
+  const handleDragStart = useCallback((e: React.MouseEvent, index: number) => {
     e.preventDefault();
-    e.stopPropagation();
-    setDragIndex(index);
-    setDropIndex(index);
-  }, []);
+    setDraggedIndex(index);
+    draggedItemRef.current = tasks[index];
+  }, [tasks]);
 
-  useEffect(() => {
-    if (dragIndex === null) return;
+  const handleDragEnter = useCallback((index: number) => {
+    if (draggedIndex !== null && index !== draggedIndex) {
+      setHoverIndex(index);
+    }
+  }, [draggedIndex]);
 
-    const handleMouseMove = (e: MouseEvent) => {
-      const rows = document.querySelectorAll(`.${require('../components/GanttChart.module.css').default.listRow}`);
-      if (rows.length === 0) return;
-
-      let newIndex = 0;
-      for (let i = 0; i < rows.length; i++) {
-        const rect = rows[i].getBoundingClientRect();
-        if (e.clientY >= rect.top && e.clientY < rect.bottom) {
-          newIndex = i;
-          break;
-        }
-        if (e.clientY >= rect.bottom) {
-          newIndex = i + 1;
-        }
-      }
-
-      newIndex = Math.max(0, Math.min(newIndex, tasks.length - 1));
-      setDropIndex(newIndex);
-    };
-
-    const handleMouseUp = () => {
-      if (dragIndex !== null && dropIndex !== null && dragIndex !== dropIndex) {
-        const newTasks = [...tasks];
-        const [removed] = newTasks.splice(dragIndex, 1);
-        newTasks.splice(dropIndex, 0, removed);
-        onReorder(newTasks);
-      }
-      setDragIndex(null);
-      setDropIndex(null);
-    };
-
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mouseup', handleMouseUp);
-
-    return () => {
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleMouseUp);
-    };
-  }, [dragIndex, dropIndex, tasks, onReorder]);
+  const handleDragEnd = useCallback(() => {
+    if (draggedIndex !== null && hoverIndex !== null && draggedItemRef.current) {
+      const newTasks = [...tasks];
+      newTasks.splice(draggedIndex, 1);
+      newTasks.splice(hoverIndex, 0, draggedItemRef.current);
+      onReorder(newTasks);
+    }
+    setDraggedIndex(null);
+    setHoverIndex(null);
+    draggedItemRef.current = null;
+  }, [draggedIndex, hoverIndex, tasks, onReorder]);
 
   return {
-    dragIndex,
-    dropIndex,
-    handleRowMouseDown
+    draggedIndex,
+    hoverIndex,
+    handleDragStart,
+    handleDragEnter,
+    handleDragEnd
   };
 }

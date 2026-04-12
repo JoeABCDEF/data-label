@@ -1,64 +1,64 @@
-import { format } from 'date-fns';
+import React from 'react';
 import styles from './TimeHeader.module.css';
+import { format, getDate, eachDayOfInterval, startOfMonth, endOfMonth } from 'date-fns';
+import { daysBetween } from '../utils/dateUtils';
 
 interface TimeHeaderProps {
-  days: Date[];
+  startDate: Date;
+  endDate: Date;
   dayWidth: number;
+  today: Date;
 }
 
-export function TimeHeader({ days, dayWidth }: TimeHeaderProps) {
-  const monthGroups: { month: string; days: Date[] }[] = [];
+const TimeHeader: React.FC<TimeHeaderProps> = ({ startDate, endDate, dayWidth, today }) => {
+  const days = eachDayOfInterval({ start: startDate, end: endDate });
   
-  let currentMonth = '';
+  const monthGroups: { month: Date; days: Date[] }[] = [];
+  let currentMonth = startOfMonth(startDate);
   let currentGroup: Date[] = [];
   
   days.forEach(day => {
-    const monthKey = format(day, 'yyyy-MM');
-    if (monthKey !== currentMonth) {
-      if (currentGroup.length > 0) {
-        monthGroups.push({
-          month: format(currentGroup[0], 'yyyy年MM月'),
-          days: currentGroup
-        });
-      }
-      currentMonth = monthKey;
+    if (startOfMonth(day).getTime() !== currentMonth.getTime()) {
+      monthGroups.push({ month: currentMonth, days: currentGroup });
+      currentMonth = startOfMonth(day);
       currentGroup = [day];
     } else {
       currentGroup.push(day);
     }
   });
-  
   if (currentGroup.length > 0) {
-    monthGroups.push({
-      month: format(currentGroup[0], 'yyyy年MM月'),
-      days: currentGroup
-    });
+    monthGroups.push({ month: currentMonth, days: currentGroup });
   }
 
   return (
-    <div className={styles.header}>
+    <div className={styles.headerContainer}>
       <div className={styles.monthRow}>
-        {monthGroups.map((group, i) => (
+        {monthGroups.map((group, idx) => (
           <div
-            key={i}
+            key={idx}
             className={styles.monthCell}
-            style={{ width: `${group.days.length * dayWidth}px` }}
+            style={{ width: group.days.length * dayWidth }}
           >
-            {group.month}
+            {format(group.month, 'yyyy年MM月')}
           </div>
         ))}
       </div>
       <div className={styles.dayRow}>
-        {days.map((day, i) => (
-          <div
-            key={i}
-            className={styles.dayCell}
-            style={{ width: `${dayWidth}px` }}
-          >
-            {format(day, 'd')}
-          </div>
-        ))}
+        {days.map((day, idx) => {
+          const isToday = day.toDateString() === today.toDateString();
+          return (
+            <div
+              key={idx}
+              className={`${styles.dayCell} ${isToday ? styles.todayCell : ''}`}
+              style={{ width: dayWidth }}
+            >
+              {getDate(day)}
+            </div>
+          );
+        })}
       </div>
     </div>
   );
-}
+};
+
+export default TimeHeader;

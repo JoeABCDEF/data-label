@@ -1,14 +1,16 @@
-.header {
+.headerContainer {
   display: flex;
   flex-direction: column;
-  border-bottom: 2px solid #e5e7eb;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: white;
 }
 
 .monthRow {
-  display: flex;
   height: 32px;
-  background-color: #f9fafb;
-  border-bottom: 1px solid #e5e7eb;
+  display: flex;
+  border-bottom: 1px solid #e0e0e0;
 }
 
 .monthCell {
@@ -17,14 +19,14 @@
   justify-content: center;
   font-size: 12px;
   font-weight: 600;
-  color: #374151;
-  border-right: 1px solid #e5e7eb;
+  color: #333;
+  border-right: 1px solid #e0e0e0;
 }
 
 .dayRow {
-  display: flex;
   height: 32px;
-  background-color: #ffffff;
+  display: flex;
+  border-bottom: 1px solid #e0e0e0;
 }
 
 .dayCell {
@@ -32,6 +34,12 @@
   align-items: center;
   justify-content: center;
   font-size: 11px;
-  color: #6b7280;
-  border-right: 1px solid #e5e7eb;
+  color: #666;
+  border-right: 1px solid #f0f0f0;
+}
+
+.todayCell {
+  background-color: #fff3f3;
+  color: #e74c3c;
+  font-weight: 600;
 }
